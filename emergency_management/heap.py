@@ -13,7 +13,7 @@ class MaxHeap:
         while index > 0:
             parent = (index - 1) // 2
             
-            if self.heap[index] > self.heap[parent]:
+            if self.heap[index].severity > self.heap[parent].severity:
                 self.heap[index], self.heap[parent] = self.heap[parent], self.heap[index]
                 index = parent
             else:
@@ -27,10 +27,10 @@ class MaxHeap:
             left = 2 * index + 1
             right = 2 * index + 2
 
-            if left < size and self.heap[left] > self.heap[largest]:
+            if left < size and self.heap[left].severity > self.heap[largest].severity:
                 largest = left
 
-            if right < size and self.heap[right] > self.heap[largest]:
+            if right < size and self.heap[right].severity > self.heap[largest].severity:
                 largest = right
 
             #exch
