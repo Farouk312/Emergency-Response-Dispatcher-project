@@ -46,17 +46,46 @@ class Stack:
         self.top -= 1
         return temp
 
-    def bfs(graph,start):       # A >B C                                # B>  D E
-        visited = []
-        result = []
-        q = Queue()
-        visited.append(start)
-        q.enqueue(start)
+def vertex_exists(graph, vertex_id):
+    for vertex in graph.vertices:
+        if vertex.vertex_id == vertex_id:
+            return True
+    return False
 
+def bfs(graph, start):
+    if not vertex_exists(graph, start):
+        return []
+    visited = []
+    bfs_result = []
+    bfs_queue = Queue()
+    visited.append(start)
+    bfs_queue.enqueue(start)
+    while not bfs_queue.is_empty():
+        current = bfs_queue.dequeue()
+        bfs_result.append(current)
+        neighbors_edges = graph.get_neighbors(current)
+        for edge in neighbors_edges:
+            neighbor = edge.destination
+            if neighbor not in visited:
+                visited.append(neighbor)
+                bfs_queue.enqueue(neighbor)
+    return bfs_result
 
-
-
-
-
-
-
+def dfs(graph, start):
+    if not vertex_exists(graph, start):
+        return []
+    visited = []
+    dfs_result = []
+    dfs_stack = Stack()
+    visited.append(start)
+    dfs_stack.push(start)
+    while not dfs_stack.is_empty():
+        current = dfs_stack.pop()
+        dfs_result.append(current)
+        neighbors_edges = graph.get_neighbors(current)
+        for edge in reversed(neighbors_edges):
+            neighbor = edge.destination
+            if neighbor not in visited:
+                visited.append(neighbor)
+                dfs_stack.push(neighbor)
+    return dfs_result
