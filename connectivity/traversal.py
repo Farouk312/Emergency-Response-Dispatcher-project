@@ -45,7 +45,7 @@ class Stack:
         self.stack.pop(self.top)
         self.top -= 1
         return temp
-
+    
 def vertex_exists(graph, vertex_id):
     for vertex in graph.vertices:
         if vertex.vertex_id == vertex_id:
