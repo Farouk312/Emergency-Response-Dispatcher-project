@@ -246,6 +246,30 @@ print(result["path"])
 
 ## 4. Sorting (`sorting.py`)
 
-Sorting algorithms will be added to this module.
+This module implements sorting algorithms from scratch to sort lists of comparable elements in ascending order.
 
-This section will be updated with the implemented algorithms, their usage, and relevant details.
+### 4.1 Selection Sort
+
+Selection Sort repeatedly finds the minimum element from the unsorted portion of the list and places it at the beginning.
+
+**Time Complexity:**
+
+- Best Case: O(N²)
+- Average Case: O(N²)
+- Worst Case: O(N²)
+
+**Space Complexity:** O(N) because a copy of the input list is created.
+
+### 4.2 Insertion Sort
+
+Insertion Sort builds the sorted portion of the list one element at a time. Each element is inserted into its correct position among the previously sorted elements.
+
+**Time Complexity:**
+
+- Best Case: O(N)
+- Average Case: O(N²)
+- Worst Case: O(N²)
+
+**Space Complexity:** O(N) because a copy of the input list is created.
+
+**Note:** Both algorithms return a new sorted list without modifying the original input list.

@@ -1,4 +1,4 @@
-from min_heap import MinHeap
+from .min_heap import MinHeap
 
 def dijkstra(graph,start,end):
     distances = {} 

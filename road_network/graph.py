@@ -21,6 +21,8 @@ class Graph:
         return "Vertex Added"
     
     def add_edge(self, source, destination, weight):
+        if not isinstance(weight, (int, float)):
+            return "Distance Must Be Numeric"
         if weight < 0:
             return "Not Accept negative Distance"
         is_found_source = False
@@ -54,14 +56,14 @@ class Graph:
                 for j in i.edges:
                     if j.destination == destination:
                         destination_found=True
-                        if j.is_open== True:
+                        if j.is_open:
                             return "Road Already Open" 
                         else:
                             j.is_open=True
                             return "Road Opened Successfully"
-        if not(source_found) :
+        if not source_found:
             return "Source Not Existed"
-        if source_found and not(destination_found):
+        if source_found and not destination_found:
             return "Road Not Existed"
     
     def close_road(self, source, destination):
