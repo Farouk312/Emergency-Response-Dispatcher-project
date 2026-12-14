@@ -34,7 +34,6 @@ class Dispatcher:
         self.incident_queue.add_incident(incident)
 
     def dispatch_next_incident(self):
-        # Skip cancelled incidents still sitting in the queue
         incident = None
         while not self.incident_queue.is_empty():
             candidate = self.incident_queue.get_next_incident()
@@ -59,7 +58,6 @@ class Dispatcher:
                     best_path = result["path"]
 
         if nearest_ambulance is None:
-            # No available ambulance or no open road: put it back in the queue
             self.incident_queue.add_incident(incident)
             return None
 
@@ -77,5 +75,5 @@ class Dispatcher:
             raise ValueError("Ambulance not found or not busy")
 
         new_location = amb.current_incident.location
-        amb.complete_incident()  # sets the incident status to "Resolved" internally
+        amb.complete_incident() 
         amb.update_location(new_location)
