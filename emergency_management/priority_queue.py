@@ -1,4 +1,4 @@
-from heap import MaxHeap
+from emergency_management.heap import MaxHeap
 
 class PriorityQueue:
 
