@@ -101,6 +101,22 @@ class Dispatcher:
 
         # save location of incident before we complete it bec in func complete_incident() at ambulance.py
         #it make self.current_incident = None so we need location to update amb location
-        new_location = amb.current_incident.location
+        incident_location = amb.current_incident.location
         amb.complete_incident() 
-        amb.update_location(new_location)
+
+
+        base = amb.base_location
+
+        # the incident was at the base itself, nothing to drive
+        if incident_location == base:
+            return [base]
+
+        # shortest open road from the incident back to the base
+        result = dijkstra(self.graph, incident_location, base)
+
+        if result:
+            amb.update_location(base)  
+            return result["path"]
+
+        amb.update_location(incident_location)
+        return None

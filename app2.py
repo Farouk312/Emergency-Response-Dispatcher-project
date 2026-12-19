@@ -219,6 +219,7 @@ def initialize_system(force_reset=False):
     st.session_state.last_dispatch = None
     st.session_state.active_routes = {}
     st.session_state.route_meta = {}
+    st.session_state.return_routes = {}
     st.session_state.active_mst = radio.design_network("Benha University Hospital")
     st.session_state.initialized = True
 
@@ -228,6 +229,8 @@ if "active_routes" not in st.session_state:
     st.session_state.active_routes = {}
 if "route_meta" not in st.session_state:
     st.session_state.route_meta = {}
+if "return_routes" not in st.session_state:
+    st.session_state.return_routes = {}
 
 graph: Graph = st.session_state.graph
 dispatcher: Dispatcher = st.session_state.dispatcher
@@ -745,11 +748,12 @@ D.ambulances.forEach(a => {
 // animated routes
 const routes = D.routes.map(r => {
   const all = []; r.segs.forEach(s => { all.push(s[0], s[1]); });
-  L.polyline(all, {color:'#06b6d4', weight:14, opacity:.22}).addTo(map);
-  L.polyline(all, {color:'#38bdf8', weight:3, dashArray:'2 8', opacity:.95}).addTo(map);
-  const trail = L.polyline([], {color:'#22d3ee', weight:6, opacity:1}).addTo(map);
-  const marker = L.marker(r.segs[0][0], {icon: ambIcon('#22d3ee', 1), zIndexOffset:1000}).addTo(map);
-  marker.bindTooltip(r.amb, {permanent:true, direction:'bottom', offset:[0,16], className:'lbl'});
+  const ret = r.kind === 'return';
+  L.polyline(all, {color: ret ? '#22c55e' : '#06b6d4', weight:14, opacity:.22}).addTo(map);
+  L.polyline(all, {color: ret ? '#4ade80' : '#38bdf8', weight:3, dashArray:'2 8', opacity:.95}).addTo(map);
+  const trail = L.polyline([], {color: ret ? '#4ade80' : '#22d3ee', weight:6, opacity:1}).addTo(map);
+  const marker = L.marker(r.segs[0][0], {icon: ambIcon(ret ? '#22c55e' : '#22d3ee', 1), zIndexOffset:1000}).addTo(map);
+  marker.bindTooltip(ret ? r.amb + ' (returning)' : r.amb, {permanent:true, direction:'bottom', offset:[0,16], className:'lbl'});
   const cum = [0]; r.kms.forEach(k => cum.push(cum[cum.length - 1] + k));
   return Object.assign({}, r, {trail:trail, marker:marker, cum:cum, sim:r.elapsed, done:false, dur:Math.max(6, r.km * 2.2)});
 });
@@ -804,19 +808,22 @@ function hud() {
   const d = f * tot;
   const p = pos(R, f);
   const sev = R.sev ? ' (Severity ' + R.sev + '/5)' : '';
+  const isRet = R.kind === 'return';
+  const last = R.names[R.names.length - 1];
   $('banner').style.display = 'flex';
+  $('banner').style.background = isRet ? 'linear-gradient(90deg,#0b5a8a,#0a4a70)' : 'linear-gradient(90deg,#0f6b4c,#0a5a40)';
   if (R.done) {
     $('bigNum').textContent = 'OK';
-    $('bMain').textContent = 'Arrived at ' + R.names[R.names.length - 1];
-    $('bSub').textContent = R.amb + ' reached ' + R.inc + '. Press Complete Mission when care is delivered.';
-    $('eta').textContent = 'Arrived';
+    $('bMain').textContent = isRet ? 'Back at base: ' + last : 'Arrived at ' + last;
+    $('bSub').textContent = isRet ? R.amb + ' is Available and ready for the next call.' : R.amb + ' reached ' + R.inc + '. Press Complete Mission when care is delivered.';
+    $('eta').textContent = isRet ? 'At base' : 'Arrived';
     $('kmLeft').textContent = '0.0 km left';
   } else {
     const stepLeft = Math.max(0, R.cum[p.i + 1] - d);
     const rem = Math.max(0, tot - d);
     $('bigNum').textContent = stepLeft.toFixed(1) + ' km';
-    $('bMain').textContent = 'Continue to ' + R.names[p.i + 1];
-    $('bSub').textContent = 'Stop ' + (p.i + 1) + ' of ' + R.kms.length + ' - ' + R.inc + sev;
+    $('bMain').textContent = isRet ? 'Returning to base: ' + last : 'Continue to ' + R.names[p.i + 1];
+    $('bSub').textContent = isRet ? 'Via ' + R.names[p.i + 1] + ' - ' + R.amb + ' - ' + R.inc + ' completed' : 'Stop ' + (p.i + 1) + ' of ' + R.kms.length + ' - ' + R.inc + sev;
     $('eta').textContent = (rem / 40 * 60).toFixed(1) + ' min';
     $('kmLeft').textContent = rem.toFixed(1) + ' km left';
   }
@@ -848,7 +855,7 @@ $('overview').onclick = () => { follow = false; $('follow').classList.remove('on
 if (routes.length > 1) {
   routes.forEach((R, idx) => {
     const b = document.createElement('button');
-    b.textContent = R.amb + ' > ' + R.inc;
+    b.textContent = R.kind === 'return' ? R.amb + ' > base' : R.amb + ' > ' + R.inc;
     if (idx === 0) b.classList.add('on');
     b.onclick = () => {
       sel = idx;
@@ -935,6 +942,18 @@ def build_tracker_html(map_theme="Dark Tactical", street_labels=True, show_dista
                  "status": inc.status, "sev": inc.severity}
             )
 
+    def make_segments(path):
+        segs, kms = [], []
+        for a_, b_ in zip(path, path[1:]):
+            if a_ in coords and b_ in coords:
+                la1, lo1 = coords[a_]
+                la2, lo2 = coords[b_]
+                p1, p2, p3, p4 = offset_directed_segment(la1, lo1, la2, lo2)
+                segs.append([[p1, p2], [p3, p4]])
+                e = edge_map.get((a_, b_))
+                kms.append(float(e.weight) if e is not None else 1.0)
+        return segs, kms
+
     routes = []
     for amb_id, path in list(st.session_state.active_routes.items()):
         if len(path) < 2:
@@ -942,19 +961,12 @@ def build_tracker_html(map_theme="Dark Tactical", street_labels=True, show_dista
         meta = st.session_state.route_meta.setdefault(amb_id, {"t0": time.time()})
         amb_obj = dispatcher.ambulances.get(amb_id)
         cur_inc = getattr(amb_obj, "current_incident", None) if amb_obj is not None else None
-        segs, kms = [], []
-        for a, b in zip(path, path[1:]):
-            if a in coords and b in coords:
-                la1, lo1 = coords[a]
-                la2, lo2 = coords[b]
-                a1, b1, a2, b2 = offset_directed_segment(la1, lo1, la2, lo2)
-                segs.append([[a1, b1], [a2, b2]])
-                e = edge_map.get((a, b))
-                kms.append(float(e.weight) if e is not None else 1.0)
+        segs, kms = make_segments(path)
         if not segs:
             continue
         routes.append(
             {
+                "kind": "dispatch",
                 "amb": amb_id,
                 "inc": meta.get("incident") or (cur_inc.incident_id if cur_inc else "incident"),
                 "sev": meta.get("sev") or (cur_inc.severity if cur_inc else 0),
@@ -963,6 +975,31 @@ def build_tracker_html(map_theme="Dark Tactical", street_labels=True, show_dista
                 "kms": kms,
                 "km": sum(kms),
                 "elapsed": max(0.0, time.time() - meta["t0"]),
+            }
+        )
+
+    # ambulances driving back to their home base after a completed mission
+    for amb_id, ret in list(st.session_state.return_routes.items()):
+        segs, kms = make_segments(ret["path"])
+        if not segs:
+            st.session_state.return_routes.pop(amb_id, None)
+            continue
+        km = sum(kms)
+        elapsed = max(0.0, time.time() - ret["t0"])
+        if elapsed > max(6, km * 2.2) + 4:  # trip finished earlier: parked marker takes over
+            st.session_state.return_routes.pop(amb_id, None)
+            continue
+        routes.append(
+            {
+                "kind": "return",
+                "amb": amb_id,
+                "inc": ret["incident"],
+                "sev": 0,
+                "names": ret["path"],
+                "segs": segs,
+                "kms": kms,
+                "km": km,
+                "elapsed": elapsed,
             }
         )
 
@@ -1035,6 +1072,7 @@ with st.sidebar:
         - 🔴 **Red Radar Pin:** Pending Emergency
         - 🟠 **Orange Pin:** Assigned Emergency
         - 🟢 **Green Pin:** Resolved Emergency (DONE)
+        - 🟩 **Green Route:** Ambulance returning to base
         - `X 2.4 km` = closed road
         """
     )
@@ -1182,6 +1220,9 @@ with tab1:
 
     with col_ops:
         st.subheader("⚡ Emergency Dispatch Control")
+        _flash = st.session_state.pop("flash", None)
+        if _flash:
+            getattr(st, _flash[0])(_flash[1])
 
         if st.button("🚨 DISPATCH NEXT HIGHEST-PRIORITY INCIDENT", type="primary", use_container_width=True):
             result = dispatcher.dispatch_next_incident()
@@ -1190,6 +1231,7 @@ with tab1:
             else:
                 st.session_state.last_dispatch = result
                 _amb_id = result["nearest_ambulance"].ambulance_id
+                st.session_state.return_routes.pop(_amb_id, None)
                 st.session_state.active_routes[_amb_id] = result["best_path"]
                 st.session_state.route_meta[_amb_id] = {
                     "t0": time.time(),
@@ -1222,11 +1264,33 @@ with tab1:
                 amb_to_complete = c_b1.selectbox("Busy Ambulance", busy_list)
                 if c_b2.button("✅ Complete Mission", use_container_width=True):
                     try:
-                        dispatcher.complete_incident(amb_to_complete)
+                        amb_obj = dispatcher.ambulances.get(amb_to_complete)
+                        inc_id = amb_obj.current_incident.incident_id
+                        base = amb_obj.base_location
+
+                        path = dispatcher.complete_incident(amb_to_complete)
+
                         st.session_state.active_routes.pop(amb_to_complete, None)
                         st.session_state.route_meta.pop(amb_to_complete, None)
                         st.session_state.last_dispatch = None
-                        st.success(f"{amb_to_complete} is now Available at new location!")
+
+                        if path is None:
+                            st.session_state.flash = (
+                                "warning",
+                                f"{amb_to_complete} cannot reach its base ({base}) because of closed roads. "
+                                f"It stays at {amb_obj.location} and is Available.",
+                            )
+                        else:
+                            if len(path) > 1:
+                                st.session_state.return_routes[amb_to_complete] = {
+                                    "path": path,
+                                    "t0": time.time(),
+                                    "incident": inc_id,
+                                }
+                            st.session_state.flash = (
+                                "success",
+                                f"{amb_to_complete} finished {inc_id} and is returning to base ({base}).",
+                            )
                         st.rerun()
                     except ValueError as e:
                         st.error(str(e))

@@ -6,6 +6,8 @@ class Ambulance:
         self.location=location
         self.status = "Available"
         self.current_incident = None
+        self.base_location=location
+
 
     def assign_incident(self,incident):
         if self.status != "Available":
@@ -35,6 +37,8 @@ class Ambulance:
             "ambulance_id" : self.ambulance_id,
             "location":self.location,
             "status":self.status,
+            "base_location":self.base_location,
+
 
             # value_if_true if condition else value_if_false
             "current_incident": (
